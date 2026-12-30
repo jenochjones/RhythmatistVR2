@@ -1,0 +1,15 @@
+<meta preferred-color-scheme="dark" />
+<style>
+  .row { flex-direction: row; align-items: center; gap: 8; }
+  .title { font-size: 22; font-weight: bold; }
+  .label { font-size: 16; }
+</style>
+<Panel width="340" flex-direction="column" gap="10" padding="16">
+  <span class="title">Rithmatic Lines</span>
+  <div class="row"><Badge label="1" variant="primary" /><span class="label">Warding — circle</span></div>
+  <div class="row"><Badge label="2" variant="primary" /><span class="label">Forbiddance — straight</span></div>
+  <div class="row"><Badge label="3" variant="primary" /><span class="label">Vigor — wave, then Release</span></div>
+  <div class="row"><Badge label="4" variant="primary" /><span class="label">Making — chalkling</span></div>
+  <div class="row"><Badge label="5" variant="secondary" /><span class="label">Eraser — open a lane</span></div>
+  <p class="label">Grip: chalk reach extender. X: release. Y: cycle line.</p>
+</Panel>
