@@ -30,7 +30,8 @@ export async function startPlay(){
   document.body.appendChild(help);
   function setLine(k:LineKind){lineKind=k;buttons.forEach((b,key)=>b.classList.toggle('active',key===k));updatePalette3D();}
   function setExtender(v:boolean){extender=v;extBtn.classList.toggle('active',v);hud.toast(v?'Chalk reach extender ON':'Chalk reach extender OFF');}
-  setLine('warding');
+  // NOTE: initial setLine('warding') happens after paletteBoxes exists below —
+  // setLine → updatePalette3D reads paletteBoxes, so calling it here is a TDZ crash.
   document.getElementById('reset')!.addEventListener('click',()=>net.send({type:'reset'}));
   net.onEvent=e=>{ audio.ensure();
     if(e.type==='ricochet')audio.ping(); else if(e.type==='thud')audio.thud();
@@ -54,7 +55,7 @@ export async function startPlay(){
     const m=new THREE.Mesh(new THREE.BoxGeometry(0.24,0.06,0.012),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c)}));
     m.position.y=-i*0.07;m.userData.lineKind=l.kind;palette3D.add(m);paletteBoxes.push(m);});
   function updatePalette3D(){paletteBoxes.forEach(b=>b.scale.setScalar(b.userData.lineKind===lineKind?1.18:1));}
-  updatePalette3D();
+  setLine('warding'); // paletteBoxes initialized above; also marks the DOM button active
 
   let scene:THREE.Scene,camera:THREE.Camera,renderer:THREE.WebGLRenderer;
   let playerObj:THREE.Object3D|null=null,raySpace:THREE.Object3D|null=null,gripSpace:THREE.Object3D|null=null,otherGrip:THREE.Object3D|null=null,headObj:THREE.Object3D|null=null;
