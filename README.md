@@ -33,14 +33,19 @@ directly, only other chalk.
    with the same room code. Spectators are read-only except **Reset Match**.
    If no host is in the room yet, the page waits and retries.
 
-Tap **Enter VR** on Quest. Trigger draws with magnetic floor snap (no
+Tap **Enter VR** on Quest. Controllers are hidden: your right hand is a
+**chalk ball**, and the left-hand menu stays hidden until you press `X`.
+**Touch the chalk ball to the ground to draw** (lift it to finish the
+stroke), or hold the trigger to draw with magnetic floor snap (no
 kneeling); grip or thumbstick press toggles the **Chalk Reach Extender**
-beam across your half; point the chalk hand at the wrist palette and pull
-the trigger to select Warding / Forbiddance / Vigor / Making / Eraser; `X`
-releases a drawn Vigor wave or chalkling, `Y` cycles the line. Room-scale
-walking plus IWSDK locomotion, clamped to your half. Left-handed: add
-`&hand=left`. Desktop: mouse drag draws, `1–5` select line, `Space`
-releases, `E` toggles the extender, `WASD` moves.
+beam across your half. `X` shows/hides the left-hand menu — while it's
+open, point the chalk hand at it and pull the trigger to select Warding /
+Forbiddance / Vigor / Making / Eraser. `A` releases a drawn Vigor wave or
+chalkling, `Y` cycles the line. Room-scale walking plus IWSDK locomotion,
+clamped to your half. Left-handed (`&hand=left`): chalk ball on the left
+hand, `A` toggles the right-hand menu, `X` releases, `B` cycles. Desktop:
+mouse drag draws, `1–5` select line, `Space` releases, `E` toggles the
+extender, `WASD` moves. Add `&debug=1` for console input/drawing logs.
 
 > **Enabling Pages (repo owner, one time):** the included GitHub Actions
 > workflow (`.github/workflows/pages.yml`) builds and deploys `client/dist`
