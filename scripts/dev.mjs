@@ -5,6 +5,9 @@ if (!existsSync(new URL('../certs/cert.pem', import.meta.url))) {
   try { execFileSync('node', ['scripts/make-cert.mjs'], { stdio: 'inherit' }); }
   catch { console.warn('Could not make a cert; game server will run HTTP (Quest needs HTTPS or a tunnel).'); }
 }
+// Fresh clone: shared/dist is gitignored, so build @rithmatic/shared first
+// or the server/client crash with ERR_MODULE_NOT_FOUND.
+execFileSync('npm', ['run','build:shared'], { stdio:'inherit', shell:true });
 const procs = [
   spawn('npm', ['run','dev:server'], { stdio:'inherit', shell:true }),
   spawn('npm', ['run','dev:client'], { stdio:'inherit', shell:true }),

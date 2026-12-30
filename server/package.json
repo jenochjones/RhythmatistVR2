@@ -1,1 +1,22 @@
-{"dependencies":{"@rithmatic/shared":"*","ws":"^8.18.0"},"devDependencies":{"@types/ws":"^8.5.0"},"main":"dist/index.js","name":"@rithmatic/server","scripts":{"build":"tsc -p tsconfig.json","dev":"tsx watch src/index.ts","start":"node dist/index.js","typecheck":"tsc -p tsconfig.json --noEmit"},"type":"module","version":"1.0.0"}
+{
+  "dependencies": {
+    "@rithmatic/shared": "*",
+    "ws": "^8.18.0"
+  },
+  "devDependencies": {
+    "@types/ws": "^8.5.0"
+  },
+  "main": "dist/index.js",
+  "name": "@rithmatic/server",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "dev": "tsx watch src/index.ts",
+    "start": "node dist/index.js",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "type": "module",
+  "version": "1.0.0",
+  "engines": {
+    "node": ">=20.9.0"
+  }
+}

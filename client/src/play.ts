@@ -26,7 +26,7 @@ export async function startPlay(){
   const vrBtn=document.createElement('button');vrBtn.textContent='Enter VR';palette.appendChild(vrBtn);
   document.body.appendChild(palette);
   const help=document.createElement('div');help.className='hud';help.id='help';
-  help.innerHTML=`<strong>How to duel</strong><br>Draw your Warding circle first. Then Forbiddance walls, a Vigor wave (Release to fire — bank it off walls), and a Making silhouette (Release for a chalkling; release near a glowing bind point to tether a guard).<br><span class="small">Desktop: drag on floor to draw, 1–5 select line, Space release, E extender, WASD move. Quest: trigger draws (magnetic floor snap — no kneeling), grip toggles reach extender, X releases, Y cycles line, point at wrist palette + trigger to select. Spectate: <code>/spectate?room=${room}</code></span>`;
+  help.innerHTML=`<strong>How to duel</strong><br>Draw your Warding circle first. Then Forbiddance walls, a Vigor wave (Release to fire — bank it off walls), and a Making silhouette (Release for a chalkling; release near a glowing bind point to tether a guard).<br><span class="small">Desktop: drag on floor to draw, 1–5 select line, Space release, E extender, WASD move. Quest: trigger draws (magnetic floor snap — no kneeling), grip toggles reach extender, X releases, Y cycles line, point at wrist palette + trigger to select. Spectate: <code>?mode=spectate&amp;room=${room}</code></span>`;
   document.body.appendChild(help);
   function setLine(k:LineKind){lineKind=k;buttons.forEach((b,key)=>b.classList.toggle('active',key===k));updatePalette3D();}
   function setExtender(v:boolean){extender=v;extBtn.classList.toggle('active',v);hud.toast(v?'Chalk reach extender ON':'Chalk reach extender OFF');}
@@ -36,7 +36,8 @@ export async function startPlay(){
     if(e.type==='ricochet')audio.ping(); else if(e.type==='thud')audio.thud();
     else if(e.type==='shatter')audio.shatter(); else if(e.type==='release')audio.release();
     if(e.message)hud.toast(e.message); };
-  net.onWelcome=()=>hud.toast(net.role==='player'?`You are Player ${(net.playerId??0)+1} — room ${room}`:'Room full — spectating');
+  net.onWelcome=()=>hud.toast(net.role==='player'?`You are Player ${(net.playerId??0)+1}${net.isHost?' (host)':''} — room ${room}`:'Room full — spectating');
+  net.onStatus=m=>hud.toast(m);
   net.connect();
 
   const view=new ArenaView();
@@ -79,7 +80,7 @@ export async function startPlay(){
     try{ const panelGroup=new THREE.Group(); panelGroup.position.set(0,0.34,-0.10);panelGroup.rotation.x=-0.7;panelGroup.scale.setScalar(0.55);
       otherGrip?.add(panelGroup);
       const panelEntity=world.createTransformEntity(panelGroup);
-      panelEntity.addComponent(core.PanelUI,{config:'/ui/palette.uikitml'});
+      panelEntity.addComponent(core.PanelUI,{config:`${import.meta.env.BASE_URL}ui/palette.uikitml`});
     }catch(err){ console.warn('UIKitML panel unavailable, 3D palette still active',err); }
     vrBtn.onclick=()=>{audio.ensure();world.launchXR();};
     const Tick=class extends core.createSystem({},{}){ update(_dt:number,time:number){ tick(time); } };

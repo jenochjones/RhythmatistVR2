@@ -13,6 +13,8 @@ export function startSpectate(){
   const view=new ArenaView(); scene.add(view.group);
   document.getElementById('reset')!.addEventListener('click',()=>net.send({type:'reset'}));
   net.onEvent=e=>{ if(e.message)hud.toast(e.message); };
+  net.onStatus=m=>hud.toast(m);
+  net.onWelcome=()=>hud.toast(`Spectating room ${room}`);
   net.connect();
   addEventListener('resize',()=>{const a=innerWidth/innerHeight;camera.left=-viewH*a/2;camera.right=viewH*a/2;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
   renderer.setAnimationLoop(()=>{const debug=(document.getElementById('debug') as HTMLInputElement|null)?.checked??false;
