@@ -17,17 +17,82 @@ export async function startPlay(){
   const dominant=(new URLSearchParams(location.search).get('hand')==='left')?'left':'right';
   const other=dominant==='right'?'left':'right';
 
+  // Prominent Enter VR button: created and wired immediately, before IWSDK
+  // finishes loading, and kept out of the palette row so it can never be
+  // buried, wrapped offscreen, or covered by the help panel.
+  const vrBtn=document.createElement('button');
+  vrBtn.id='enter-vr'; vrBtn.type='button';
+  document.body.appendChild(vrBtn);
+  type VrState='loading'|'ready'|'unsupported'|'error';
+  let vrState:VrState='loading';
+  let vrSupported:boolean|null=null; // null = support check still pending
+  let launchXR:(()=>Promise<void>|void)|null=null;
+  let vrQueued=false;
+  function renderVrBtn(){
+    vrBtn.dataset.state=vrState;
+    vrBtn.textContent=
+      vrState==='ready'?'Enter VR':
+      vrState==='unsupported'?'VR Not Available':
+      vrState==='error'?'Enter VR (Retry)':
+      vrQueued?'Enter VR — Starting…':'Enter VR — Loading…';
+    vrBtn.title=vrState==='unsupported'
+      ?'Immersive VR is not available in this browser/device. Open this page in the Meta Quest Browser on a headset to enter VR; desktop play still works here.'
+      :'Enter immersive VR';
+    vrBtn.setAttribute('aria-label',vrBtn.textContent);
+  }
+  async function tryLaunchXR(){
+    if(!launchXR)return;
+    try{ await launchXR(); }
+    catch(err){
+      console.warn('Enter VR failed',err);
+      vrState='error'; renderVrBtn();
+      hud.toast('Could not enter VR — tap Enter VR again. If this is not a headset, open the page in the Meta Quest Browser.');
+    }
+  }
+  vrBtn.onclick=()=>{
+    audio.ensure();
+    if(vrState==='unsupported'||vrSupported===false){
+      vrState='unsupported'; renderVrBtn();
+      hud.toast('VR not available on this device/browser — open this page in the Meta Quest Browser to enter VR. Desktop play works here.');
+      return;
+    }
+    if(launchXR&&(vrState==='ready'||vrState==='error')){ void tryLaunchXR(); return; }
+    // Still loading: queue the request and launch as soon as the world is ready.
+    vrQueued=true; renderVrBtn();
+    hud.toast('Loading VR… it will start as soon as it is ready.');
+  };
+  renderVrBtn();
+  // Detect immersive-vr support up front so the button can explain itself on
+  // desktop instead of silently doing nothing.
+  void (async()=>{
+    const xr=(navigator as any).xr;
+    if(!xr||typeof xr.isSessionSupported!=='function'){ vrSupported=false; }
+    else{
+      try{ vrSupported=await xr.isSessionSupported('immersive-vr'); }
+      catch{ vrSupported=false; }
+    }
+    if(vrSupported===false){ vrState='unsupported'; vrQueued=false; }
+    renderVrBtn();
+  })();
+  function vrReady(launch:()=>Promise<void>|void){
+    launchXR=launch;
+    if(vrSupported===false){ vrState='unsupported'; renderVrBtn(); return; }
+    vrState='ready'; renderVrBtn();
+    if(vrQueued){ vrQueued=false; renderVrBtn(); void tryLaunchXR(); }
+  }
+
   // DOM palette + help (desktop / pre-VR).
   const palette=document.createElement('div');palette.className='hud';palette.id='palette';
   const buttons=new Map<LineKind,HTMLButtonElement>();
   for(const l of LINES){const b=document.createElement('button');b.textContent=l.label;b.onclick=()=>setLine(l.kind);palette.appendChild(b);buttons.set(l.kind,b);}
   const releaseBtn=document.createElement('button');releaseBtn.textContent='Release (Space / X)';releaseBtn.onclick=()=>{audio.ensure();net.send({type:'release'});};palette.appendChild(releaseBtn);
   const extBtn=document.createElement('button');extBtn.textContent='Reach Extender (E / Grip)';extBtn.onclick=()=>setExtender(!extender);palette.appendChild(extBtn);
-  const vrBtn=document.createElement('button');vrBtn.textContent='Enter VR';palette.appendChild(vrBtn);
   document.body.appendChild(palette);
   const help=document.createElement('div');help.className='hud';help.id='help';
-  help.innerHTML=`<strong>How to duel</strong><br>Draw your Warding circle first. Then Forbiddance walls, a Vigor wave (Release to fire — bank it off walls), and a Making silhouette (Release for a chalkling; release near a glowing bind point to tether a guard).<br><span class="small">Desktop: drag on floor to draw, 1–5 select line, Space release, E extender, WASD move. Quest: trigger draws (magnetic floor snap — no kneeling), grip toggles reach extender, X releases, Y cycles line, point at wrist palette + trigger to select. Spectate: <code>?mode=spectate&amp;room=${room}</code></span>`;
+  help.innerHTML=`<button id="help-close" type="button" aria-label="Hide instructions" title="Hide instructions">×</button><strong>How to duel</strong><br>Draw your Warding circle first. Then Forbiddance walls, a Vigor wave (Release to fire — bank it off walls), and a Making silhouette (Release for a chalkling; release near a glowing bind point to tether a guard).<br><span class="small">Desktop: drag on floor to draw, 1–5 select line, Space release, E extender, WASD move. Quest: trigger draws (magnetic floor snap — no kneeling), grip toggles reach extender, X releases, Y cycles line, point at wrist palette + trigger to select. Spectate: <code>?mode=spectate&amp;room=${room}</code></span>`;
   document.body.appendChild(help);
+  // Instructions are dismissible so they can never cover the controls.
+  document.getElementById('help-close')!.addEventListener('click',()=>{help.style.display='none';});
   function setLine(k:LineKind){lineKind=k;buttons.forEach((b,key)=>b.classList.toggle('active',key===k));updatePalette3D();}
   function setExtender(v:boolean){extender=v;extBtn.classList.toggle('active',v);hud.toast(v?'Chalk reach extender ON':'Chalk reach extender OFF');}
   // NOTE: initial setLine('warding') happens after paletteBoxes exists below —
@@ -83,7 +148,7 @@ export async function startPlay(){
       const panelEntity=world.createTransformEntity(panelGroup);
       panelEntity.addComponent(core.PanelUI,{config:`${import.meta.env.BASE_URL}ui/palette.uikitml`});
     }catch(err){ console.warn('UIKitML panel unavailable, 3D palette still active',err); }
-    vrBtn.onclick=()=>{audio.ensure();world.launchXR();};
+    vrReady(async()=>{audio.ensure();await world.launchXR();});
     const Tick=class extends core.createSystem({},{}){ update(_dt:number,time:number){ tick(time); } };
     world.registerSystem(Tick as any);
     Object.defineProperty(window,'__rithmaticWorld',{value:world});
@@ -96,7 +161,9 @@ export async function startPlay(){
     scene=new THREE.Scene();scene.background=new THREE.Color(0x0b0e13);
     const cam=new THREE.PerspectiveCamera(65,innerWidth/innerHeight,0.05,80);cam.position.set(-3.4,3.1,5.2);cam.lookAt(0,0,0);camera=cam;
     scene.add(view.group,beam,tip); playerObj=new THREE.Group();playerObj.position.set(-3.4,0,0);scene.add(playerObj);
-    vrBtn.onclick=async()=>{audio.ensure();const xr=(navigator as any).xr;if(xr)renderer.xr.setSession(await xr.requestSession('immersive-vr',{optionalFeatures:['local-floor','bounded-floor']}));};
+    vrReady(async()=>{audio.ensure();const xr=(navigator as any).xr;
+      if(!xr)throw new Error('navigator.xr unavailable');
+      renderer.xr.setSession(await xr.requestSession('immersive-vr',{optionalFeatures:['local-floor','bounded-floor']}));});
     renderer.setAnimationLoop(()=>{tick(performance.now()/1000);renderer.render(scene,camera);});
   }
   if(usingIWSDK)renderer.setPixelRatio(Math.min(devicePixelRatio,1.6)); // Quest 2 perf cap
