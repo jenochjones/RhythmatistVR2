@@ -162,3 +162,42 @@ npm run build        # + server
   ellipse sides take bonus damage, 2/4/6/9 bind points from precision +
   internal chord intersections, tethered guards vs marching chalklings, win
   on warding breach, reset.
+
+## Mobile 2D test version (branch: `mobile-2d`)
+
+A touch-first 2D version for testing and verifying the drawing motions
+without a headset. It lives on the **`mobile-2d` branch only** — pushing
+that branch does not deploy to GitHub Pages (the Pages workflow triggers
+on `main`), so run it locally:
+
+```bash
+git fetch && git checkout mobile-2d
+npm install
+npm run dev
+# Phone on the same Wi-Fi, in its browser:
+#   https://<LAN-IP>:5173/?mode=mobile&room=ARENA
+# Accept the self-signed certificate warning once.
+# Add &solo=1 for a solo dummy opponent warding (no second player needed).
+```
+
+The main canvas shows your half of the arena at drawing scale; drag a
+finger (or mouse) to draw. A **minimap in the upper-left corner** shows
+the whole 12×8 arena live — both wardings, walls, vigor waves,
+chalklings, and integrity. It joins the same peer-to-peer room as the VR
+client, so a phone can duel a Quest or another phone with the same room
+code.
+
+**The shape determines the line type** (no picker needed; scores are shown
+live while you draw):
+
+- Big near-circular closed loop → **Warding**
+- Long straight open stroke → **Forbiddance**
+- Wavy/sinusoidal open stroke → **Vigor** (then tap **Release** to fire)
+- Other closed silhouette (blob, star, jagged) → **Making** (chalkling;
+  tap **Release** to send it, near a bind point to tether a guard)
+- Tiny strokes are rejected with a "draw a bigger shape" hint
+
+Controls: **Release** fires/releases, **Eraser** toggles erase-drag,
+**Reset** resets the match, **Solo dummy** toggles `&solo=1`. A small
+Auto/○/—/∿/✦ override row can force a type; **Auto** (shape decides) is
+the default. Desktop keys: Space = release, E = eraser.

@@ -37,9 +37,10 @@ export function sanitizeRoom(room: string): string {
 export const hostPeerId = (room: string) => `rithmatic-arena-${sanitizeRoom(room).toLowerCase()}-host`;
 
 /** Mode routing that works on GitHub Pages (query string) and the local server (paths). */
-export function modeFromUrl(pathname: string, search: string): 'play' | 'spectate' {
+export function modeFromUrl(pathname: string, search: string): 'play' | 'spectate' | 'mobile' {
   const mode = new URLSearchParams(search).get('mode');
-  if (mode === 'spectate' || mode === 'play') return mode;
+  if (mode === 'spectate' || mode === 'play' || mode === 'mobile') return mode;
+  if (/(^|\/)mobile\/?$/.test(pathname)) return 'mobile';
   return /(^|\/)spectate\/?$/.test(pathname) ? 'spectate' : 'play';
 }
 
