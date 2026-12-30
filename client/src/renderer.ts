@@ -40,17 +40,24 @@ function textSprite(text:string,color:string):THREE.Sprite{
 }
 
 export class ArenaView {
-  group=new THREE.Group(); private meshes=new Map<string,{obj:THREE.Group;version:number;kind:string}>();
+  group=new THREE.Group();
+  /** Walkable ground only (arena floor + outer apron), registered with
+   *  IWSDK LocomotionEnvironment so locomotion gravity has a floor at y=0. */
+  ground=new THREE.Group();
+  private meshes=new Map<string,{obj:THREE.Group;version:number;kind:string}>();
   private avatars:THREE.Group[]=[]; private debugGroup=new THREE.Group(); private dust:THREE.Points;
   private chalkMats:THREE.MeshBasicMaterial[]; private wallMats:THREE.MeshBasicMaterial[]; private glowMats:THREE.MeshBasicMaterial[];
   constructor(){
     this.chalkMats=PLAYER_COLORS.map(c=>new THREE.MeshBasicMaterial({color:c.chalk,side:THREE.DoubleSide}));
     this.wallMats=PLAYER_COLORS.map(c=>new THREE.MeshBasicMaterial({color:c.emissive,transparent:true,opacity:0.20,side:THREE.DoubleSide,depthWrite:false}));
     this.glowMats=PLAYER_COLORS.map(c=>new THREE.MeshBasicMaterial({color:c.emissive}));
+    // Arena floor: 12m x 8m, centered on origin, top surface exactly y=0 —
+    // the same plane the player rig stands on and chalk (y=0.02) sits above.
     const floor=new THREE.Mesh(new THREE.PlaneGeometry(ARENA.width,ARENA.depth),new THREE.MeshStandardMaterial({map:floorTexture(),roughness:0.95,metalness:0}));
-    floor.rotation.x=-Math.PI/2;this.group.add(floor);
+    floor.name='arena-floor';floor.rotation.x=-Math.PI/2;floor.position.y=ARENA.floorY;this.ground.add(floor);
     const outer=new THREE.Mesh(new THREE.PlaneGeometry(40,30),new THREE.MeshStandardMaterial({color:0x11161f,roughness:1}));
-    outer.rotation.x=-Math.PI/2;outer.position.y=-0.02;this.group.add(outer);
+    outer.name='outer-ground';outer.rotation.x=-Math.PI/2;outer.position.y=-0.01;this.ground.add(outer);
+    this.group.add(this.ground);
     // Warm overhead spots, no shadow maps (Quest 2 budget).
     this.group.add(new THREE.HemisphereLight(0xbfd4ff,0x1a1410,0.75));
     for(const x of [-3.4,3.4]){const s=new THREE.SpotLight(0xffd9a0,55,18,0.75,0.55,1.6);s.position.set(x,6,0);s.target.position.set(x,0,0);this.group.add(s,s.target);}

@@ -3,7 +3,12 @@ export type PlayerId = 0 | 1;
 export type LineKind = 'warding' | 'forbiddance' | 'vigor' | 'making' | 'eraser';
 export type EntityKind = 'warding' | 'forbiddance' | 'pending-vigor' | 'pending-making' | 'vigor' | 'chalkling' | 'preview';
 
-export const ARENA = { width: 12, depth: 8, halfWidth: 6, halfDepth: 4, chalkY: 0.02 } as const;
+export const ARENA = { width: 12, depth: 8, halfWidth: 6, halfDepth: 4, floorY: 0, chalkY: 0.02 } as const;
+/** Spawn pose per player: P1 west half facing +x (toward center/opponent),
+ *  P2 east half facing -x. Yaw is rig rotation.y (XR forward is local -z). */
+export function spawnForPlayer(id: PlayerId): { x: number; z: number; yaw: number } {
+  return id === 0 ? { x: -3.4, z: 0, yaw: -Math.PI / 2 } : { x: 3.4, z: 0, yaw: Math.PI / 2 };
+}
 export const PLAYER_COLORS = [
   { chalk: '#F5F3EE', emissive: '#9fd0ff', name: 'Player 1' },
   { chalk: '#EFE9DE', emissive: '#ffb85c', name: 'Player 2' },

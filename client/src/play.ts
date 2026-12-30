@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { ARENA } from '@rithmatic/shared';
-import type { LineKind, Vec2 } from '@rithmatic/shared';
+import { ARENA, spawnForPlayer } from '@rithmatic/shared';
+import type { LineKind, PlayerId, Vec2 } from '@rithmatic/shared';
 import { ArenaView } from './renderer.js';
 import { Net, roomFromUrl } from './net.js';
 import { makeHud } from './hud.js';
@@ -102,7 +102,23 @@ export async function startPlay(){
     if(e.type==='ricochet')audio.ping(); else if(e.type==='thud')audio.thud();
     else if(e.type==='shatter')audio.shatter(); else if(e.type==='release')audio.release();
     if(e.message)hud.toast(e.message); };
-  net.onWelcome=()=>hud.toast(net.role==='player'?`You are Player ${(net.playerId??0)+1}${net.isHost?' (host)':''} — room ${room}`:'Room full — spectating');
+  // Player rig + spawn. Player ID is only known after the net welcome
+  // (host claims P1, guest gets P2), so (re)position/orient the rig then —
+  // and again once the rig exists if welcome arrived first.
+  let playerObj:THREE.Object3D|null=null,raySpace:THREE.Object3D|null=null,gripSpace:THREE.Object3D|null=null,otherGrip:THREE.Object3D|null=null,headObj:THREE.Object3D|null=null;
+  let locomotionSystem:{setPlayerPosition:(p:THREE.Vector3)=>void}|null=null;
+  let spawnAppliedFor:PlayerId|null=null;
+  function applySpawn(force=false){
+    if(net.playerId===null||!playerObj)return;
+    if(spawnAppliedFor===net.playerId&&!force)return;
+    const s=spawnForPlayer(net.playerId);
+    playerObj.position.set(s.x,ARENA.floorY,s.z);
+    playerObj.rotation.set(0,s.yaw,0);
+    // Keep IWSDK's locomotor in sync, or its next update overwrites the rig.
+    locomotionSystem?.setPlayerPosition(new THREE.Vector3(s.x,ARENA.floorY,s.z));
+    spawnAppliedFor=net.playerId;
+  }
+  net.onWelcome=()=>{applySpawn(true);hud.toast(net.role==='player'?`You are Player ${(net.playerId??0)+1}${net.isHost?' (host)':''} — room ${room}`:'Room full — spectating');};
   net.onStatus=m=>hud.toast(m);
   net.connect();
 
@@ -123,22 +139,32 @@ export async function startPlay(){
   setLine('warding'); // paletteBoxes initialized above; also marks the DOM button active
 
   let scene:THREE.Scene,camera:THREE.Camera,renderer:THREE.WebGLRenderer;
-  let playerObj:THREE.Object3D|null=null,raySpace:THREE.Object3D|null=null,gripSpace:THREE.Object3D|null=null,otherGrip:THREE.Object3D|null=null,headObj:THREE.Object3D|null=null;
   let session:XRSession|undefined; let usingIWSDK=false;
 
   try{
     const core=await import('@iwsdk/core');
     const world=await core.World.create(document.getElementById('app')!,{
       xr:{sessionMode:core.SessionMode.ImmersiveVR,offer:'none'},
-      features:{locomotion:{initialPlayerPosition:[-3.4,0,0],enableJumping:false},spatialUI:true,grabbing:false,physics:false},
-      render:{fov:72,near:0.05,far:80,camera:{position:[-3.4,2.6,4.6],lookAt:[0,0,0]}},
+      features:{locomotion:{initialPlayerPosition:[spawnForPlayer(0).x,ARENA.floorY,0],enableJumping:false},spatialUI:true,grabbing:false,physics:false},
+      // Camera pose is LOCAL to the player rig (IWSDK parents camera to it),
+      // so no spawn-x offset here or it double-counts.
+      render:{fov:72,near:0.05,far:80,camera:{position:[0,2.6,4.6],lookAt:[0,0,0]}},
     } as any);
     usingIWSDK=true; scene=world.scene;camera=world.camera;renderer=world.renderer;playerObj=world.player;
     raySpace=(world.player.raySpaces as any)[dominant];gripSpace=(world.player.gripSpaces as any)[dominant];
     otherGrip=(world.player.gripSpaces as any)[other];headObj=world.player.head;
     scene.background=new THREE.Color(0x0b0e13);
     // ECS entities wrapping the arena, chalk and wrist palette.
-    world.createTransformEntity(view.group);
+    const arenaEntity=world.createTransformEntity(view.group);
+    // CRITICAL: register the ground as walkable locomotion geometry.
+    // IWSDK locomotion is gravity-driven; without a LocomotionEnvironment
+    // floor the rig falls straight through the visual-only arena mesh.
+    try{
+      const groundEntity=world.createTransformEntity(view.ground,{parent:arenaEntity});
+      groundEntity.addComponent(core.LocomotionEnvironment,{type:'static'});
+    }catch(err){ console.warn('LocomotionEnvironment registration failed; Y-clamp still guards the floor',err); }
+    try{ locomotionSystem=world.getSystem(core.LocomotionSystem) as any; }catch{ locomotionSystem=null; }
+    applySpawn(true); // rig exists now; honor P1/P2 spawn if welcome already arrived
     gripSpace?.add(chalk); otherGrip?.add(palette3D); palette3D.position.set(0,0.05,-0.08);palette3D.rotation.x=-0.7;
     scene.add(beam,tip);
     // UIKitML wrist/HUD panel (IWSDK PanelUI). The 3D palette above remains the
@@ -159,8 +185,10 @@ export async function startPlay(){
     renderer.setPixelRatio(Math.min(devicePixelRatio,1.6));renderer.setSize(innerWidth,innerHeight);
     document.getElementById('app')!.appendChild(renderer.domElement);
     scene=new THREE.Scene();scene.background=new THREE.Color(0x0b0e13);
-    const cam=new THREE.PerspectiveCamera(65,innerWidth/innerHeight,0.05,80);cam.position.set(-3.4,3.1,5.2);cam.lookAt(0,0,0);camera=cam;
-    scene.add(view.group,beam,tip); playerObj=new THREE.Group();playerObj.position.set(-3.4,0,0);scene.add(playerObj);
+    const cam=new THREE.PerspectiveCamera(65,innerWidth/innerHeight,0.05,80);cam.position.set(spawnForPlayer(0).x,3.1,5.2);cam.lookAt(0,0,0);camera=cam;
+    scene.add(view.group,beam,tip); playerObj=new THREE.Group();
+    playerObj.position.set(spawnForPlayer(0).x,ARENA.floorY,0);playerObj.rotation.y=spawnForPlayer(0).yaw;scene.add(playerObj);
+    applySpawn(true);
     vrReady(async()=>{audio.ensure();const xr=(navigator as any).xr;
       if(!xr)throw new Error('navigator.xr unavailable');
       renderer.xr.setSession(await xr.requestSession('immersive-vr',{optionalFeatures:['local-floor','bounded-floor']}));});
@@ -254,6 +282,15 @@ export async function startPlay(){
       if(keys.has('a'))playerObj.position.x-=sp; if(keys.has('d'))playerObj.position.x+=sp;
       playerObj.position.x=THREE.MathUtils.clamp(playerObj.position.x,pid===0?-5.8:0.25,pid===0?-0.25:5.8);
       playerObj.position.z=THREE.MathUtils.clamp(playerObj.position.z,-3.8,3.8);
+      // Floor guard: rig origin stays exactly on the arena floor (y=0);
+      // head height comes from the local-floor reference space, untouched.
+      // If locomotion gravity ever pulls the rig off the floor (missing/
+      // late ground registration), reset the locomotor to the clamped pose
+      // instead of falling past the arena.
+      const rigY=playerObj.position.y;
+      playerObj.position.y=ARENA.floorY;
+      if(session&&locomotionSystem&&(rigY<ARENA.floorY-0.05||rigY>ARENA.floorY+0.5))
+        locomotionSystem.setPlayerPosition(new THREE.Vector3(playerObj.position.x,ARENA.floorY,playerObj.position.z));
       if(!usingIWSDK&&camera){camera.position.x=playerObj.position.x;camera.position.z=playerObj.position.z+5.2;camera.lookAt(playerObj.position.x*0.4,0,0);}
     }
     if(now-lastPresence>110&&net.role==='player'){lastPresence=now;

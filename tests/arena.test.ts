@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { evaluateWarding, evaluateStraightness, evaluateVigor, evaluateChalkling, generateBindPoints, reflect, countInternalIntersections } from '@rithmatic/shared';
+import { ARENA, spawnForPlayer, evaluateWarding, evaluateStraightness, evaluateVigor, evaluateChalkling, generateBindPoints, reflect, countInternalIntersections } from '@rithmatic/shared';
 import { Arena } from '../server/src/arena.ts';
 
 const circle=(cx:number,cz:number,r:number,n=64,ry=r)=>Array.from({length:n+1},(_,i)=>{const a=i/n*2*Math.PI;return{x:cx+Math.cos(a)*r,z:cz+Math.sin(a)*ry}});
@@ -93,4 +93,15 @@ test('snapshot/delta are compact JSON with telemetry',()=>{
   assert.equal(snap.players.length,2); assert.ok(snap.entities.length>=2);
   assert.ok(JSON.stringify(snap).length<30000);
   a.tick(1/25); const d=a.delta(); assert.ok(Array.isArray(d.upserts));
+});
+test('spawn poses: P1 west facing +x, P2 east facing -x, on the floor',()=>{
+  const s0=spawnForPlayer(0), s1=spawnForPlayer(1);
+  assert.equal(s0.x,-3.4); assert.equal(s1.x,3.4);
+  assert.equal(s0.z,0); assert.equal(s1.z,0);
+  // XR forward is local -z; rotate it by yaw and check world facing.
+  const fwd=(yaw:number)=>({x:-Math.sin(yaw),z:-Math.cos(yaw)});
+  assert.ok(Math.abs(fwd(s0.yaw).x-1)<1e-9 && Math.abs(fwd(s0.yaw).z)<1e-9,'P1 faces +x');
+  assert.ok(Math.abs(fwd(s1.yaw).x+1)<1e-9 && Math.abs(fwd(s1.yaw).z)<1e-9,'P2 faces -x');
+  assert.equal(ARENA.floorY,0); assert.equal(ARENA.width,12); assert.equal(ARENA.depth,8);
+  assert.ok(Math.abs(s0.x)<ARENA.halfWidth && Math.abs(s1.x)<ARENA.halfWidth);
 });
